@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>ふたごペンギン</title>
+<meta name="claude:search" content="氷の上を2羽のペンギンが同時に滑るパズルゲーム。左右の動きは鏡写しで、2羽を同時にそれぞれの色の巣で止めるとクリア。全30ステージと自動生成の問題、ヒント、1手もどす付き。アイススライドパズル、倉庫番系の論理パズル。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="ふたごペンギン">
+<meta name="theme-color" content="#087f8c">
+<link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#087f8c,#053a45);--deep:light-dark(#066874,#032a33);--ice:light-dark(#e4f7f8,#b5dce2);--ice2:light-dark(#cdeef1,#a3cfd7);--ink:#0b2b33;--red:#e5383b;--yel:#ffc21a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:#fff;font:500 16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+main{max-width:520px;min-height:100%;margin:auto;padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px;justify-content:center}
+h1,h2{font:400 24px/1.1 "Mochiy Pop One","M PLUS Rounded 1c",sans-serif;margin:0}
+button{font:800 15px/1.2 inherit;font-family:inherit;color:#fff;background:var(--deep);border:0;border-radius:14px;min-height:46px;padding:6px 12px;cursor:pointer;touch-action:manipulation}
+button:active{translate:0 2px}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.main{background:var(--yel);color:var(--ink)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+header,.info{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header div{display:flex;gap:8px}
+#name{font-weight:800;font-size:18px}#count{font-variant-numeric:tabular-nums;font-weight:800}
+#tip{margin:0;min-height:48px;font-size:15px}
+#board{width:100%;max-width:min(100%,62vh);margin:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none;filter:none}
+.row{display:grid;gap:8px}.row.d{grid-template-columns:repeat(4,1fr)}.row.t{grid-template-columns:repeat(3,1fr)}
+.d svg{width:26px;height:26px;display:block;margin:auto}
+.d .hint{background:var(--yel);color:var(--ink);animation:p .6s infinite alternate}@keyframes p{to{scale:1.06}}
+</style>
+<header><h1>ふたごペンギン</h1><div><button id="how">あそび方</button><button id="list">ステージ</button></div></header>
+<div class="info"><span id="name"></span><span id="count" aria-live="polite"></span></div>
+<svg id="board" role="img" aria-label="氷の盤面"></svg>
+<p id="tip" aria-live="polite"></p>
+<div class="row d" id="pad"></div>
+<div class="row t"><button id="undo">1手もどす</button><button id="reset">最初から</button><button id="hint">ヒント</button></div>
+</main>
+<style>
+dialog{border:0;border-radius:24px;padding:22px;width:min(440px,calc(100vw - 32px));max-height:88vh;overflow:auto;background:var(--ice);color:var(--ink)}
+dialog::backdrop{background:#02222acc}
+dialog p,dialog li{margin:8px 0;font-size:16px}dialog ul{padding-left:1.2em;margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.acts button{flex:1 1 120px}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px 0 20px}
+#grid button{padding:4px;min-height:56px;font-size:18px}#grid .now{background:var(--red)}
+#grid svg,#stars svg{display:block;margin:2px auto 0}
+.off{fill:#8fb4ba}.on{fill:var(--yel)}#stars svg{width:200px;height:64px;margin:10px auto}#stars .on{stroke:var(--ink);stroke-width:1}
+</style>
+<dialog id="dHow"><h2>あそび方</h2>
+<ul><li>盤面をスワイプするか矢印ボタンを押すと、2羽が<b>同時に</b>、止まるまで滑ります。</li>
+<li>上下は同じ向き。<b>左右は逆向き</b>で、矢印の向きに進むのは赤いマフラーの子、黄色い帽子の子は反対へ進みます。</li>
+<li>岩・壁・相手にぶつかると止まります。</li><li>雪の上では必ず止まります。</li><li>穴に落ちる手は取り消しになります。</li>
+<li>赤は丸い巣、黄は四角い巣。<b>2羽が同時に</b>自分の巣で止まればクリア。通りすぎるだけではだめです。</li>
+<li>最短手数なら星3つ。ヒントを使うと星は2つまで。</li></ul>
+<div class="acts"><button class="main" data-x>はじめる</button></div></dialog>
+<dialog id="dList"><h2>ステージ</h2><div id="grid"></div><h2>おまかせ問題</h2><p>毎回ちがう問題を自動で作ります。必ず解けます。</p>
+<div class="acts"><button data-r="0">ふつう</button><button data-r="1">むずかしい</button><button data-r="2">超むず</button></div><div class="acts"><button class="main" data-x>とじる</button></div></dialog>
+<dialog id="dWin"><h2 id="wt"></h2><div id="stars"></div><p id="wm"></p><div class="acts"><button id="again">もう一度</button><button id="next" class="main" autofocus>つぎへ</button></div></dialog>
+<script>{
+// 盤面: '.'氷 '#'岩 's'雪(止まる) 'o'穴(落ちる)。位置は y*n+x
+const DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
+// 1手ぶん滑らせる。黄は左右だけ逆に動く
+function slide(b, st, dir) {
+  const n = b.n, [dx, dy] = DIRS[dir], v = [[dx, dy], [-dx, dy]];
+  const p = [...st], on = [true, true], path = [[p[0]], [p[1]]];
+  let fell = -1;
+  while (on[0] || on[1]) {
+    const t = p.map((q, i) => {
+      if (!on[i]) return q;
+      const x = q % n + v[i][0], y = (q / n | 0) + v[i][1];
+      return x < 0 || y < 0 || x >= n || y >= n || b.c[y * n + x] === '#' ? q : y * n + x;
+    });
+    if (t[0] === t[1] || (t[0] === p[1] && t[1] === p[0])) { t[0] = p[0]; t[1] = p[1]; }
+    if (t[0] === t[1]) break;
+    for (const i of [0, 1]) {
+      if (t[i] === p[i]) on[i] = false;
+      else if (b.c[t[i]] !== '.') on[i] = false;
+      if (t[i] !== p[i] && b.c[t[i]] === 'o') fell = i;
+      p[i] = t[i]; path[i].push(p[i]);
+    }
+    if (fell >= 0) break;
+  }
+  return { st: p, path, fell, moved: p[0] !== st[0] || p[1] !== st[1] };
+}
+// 幅優先探索。全状態への最短手数と、その最短手順の本数を求める
+function explore(b, st) {
+  const m = new Map([[st[0] * 100 + st[1], { st, d: 0, ways: 1, prev: null, dir: '' }]]), q = [...m.values()];
+  for (let i = 0; i < q.length; i++) for (const dir in DIRS) {
+    const r = slide(b, q[i].st, dir);
+    if (!r.moved || r.fell >= 0) continue;
+    const k = r.st[0] * 100 + r.st[1], o = m.get(k);
+    if (!o) { const e = { st: r.st, d: q[i].d + 1, ways: q[i].ways, prev: q[i], dir }; m.set(k, e); q.push(e); }
+    else if (o.d === q[i].d + 1) o.ways += q[i].ways;
+  }
+  return m;
+}
+function solve(b, st) {
+  let e = explore(b, st).get(b.g[0] * 100 + b.g[1]);
+  if (!e) return null;
+  let s = ''; for (; e.prev; e = e.prev) s = e.dir + s;
+  return s;
+}
+// 必ず解ける問題を作る: 盤面をランダムに置き、ちょうどよい手数の状態をゴールにする
+function generate(o, rnd = Math.random) {
+  let best = null, bs = -1e9;
+  for (let t = 0; t < o.tries; t++) {
+    const n = o.n, c = Array(n * n).fill('.'), pick = () => { let i; do i = rnd() * n * n | 0; while (c[i] !== '.'); return i; };
+    for (const [k, ch] of [['rock', '#'], ['snow', 's'], ['hole', 'o']]) for (let i = 0; i < o[k]; i++) c[pick()] = ch;
+    const a = pick(); let d; do d = pick(); while (d === a);
+    const b = { n, c: c.join('') };
+    for (const e of explore(b, [a, d]).values()) {
+      const [g, h] = e.st;
+      if (e.d > o.max || e.d < 2 || c[g] !== '.' || c[h] !== '.' || g === a || h === d || g === d || h === a) continue;
+      const s = -Math.abs(o.max - e.d) * 3 - Math.log2(e.ways) * 2;
+      if (s > bs) { bs = s; best = { ...b, s: [a, d], g: [g, h], min: e.d }; }
+    }
+  }
+  return best;
+}
+
+// [一辺, 盤面, 赤の開始, 黄の開始, 赤の巣, 黄の巣, 最短手数]
+const LEVELS = [
+[5,".#........#.#....#.......",2,20,5,24,2],
+[5,"..#......#......##.......",8,11,4,20,3],
+[5,".#............#..##......",7,12,10,9,4],
+[5,".....#.............##...#",0,11,1,2,4],
+[5,"..#..#........#.#........",9,24,3,4,5],
+[5,".....#...#...#.#.........",20,18,1,3,5],
+[6,".......##......#.....#.#.#..........",28,0,11,16,6],
+[6,"#.....#.#......#......#.......#.....",19,7,24,14,6],
+[6,".............#.......##....##...#...",5,19,33,35,7],
+[6,"......#...#.......##........#......#",16,30,5,11,7],
+[6,"....#s#.........s##........s.#......",20,32,0,33,5],
+[6,".#..#..#......s......ss.........##..",24,30,31,12,6],
+[6,".s..#.....s....#.....##..#s.........",2,18,30,17,7],
+[6,"..##..s.......#..##........s..s.....",28,22,4,11,8],
+[6,".#s#.........#.........#.......s.#.s",22,17,0,6,8],
+[6,"..#......#............s.#.#..s#.s...",3,21,4,0,9],
+[6,".#..........s..s....#.#.#......s...#",6,30,28,7,9],
+[6,"s......#....#.....#..#.s....#..s....",30,4,1,3,10],
+[6,"..s...#....#....#..s.............##s",1,25,31,5,10],
+[6,".s..#....s..........#....#s#.....#..",15,31,32,19,11],
+[7,"##....#...#..#...#.o.....#.#.....os....s.........",36,15,7,24,6],
+[7,".#o.#..###........s...o..#s......#..............#",14,36,11,3,8],
+[7,".#.....#.o.s....#..s........#.....#.#....#.o...#.",15,8,3,5,9],
+[7,"..#..#.....#o.s.....o.........#.#.....#.s..#.#...",35,42,3,37,10],
+[7,"..s....#..##o..#.....#.#........o.#..#..s........",20,6,16,8,11],
+[7,"....#.o#.....#o#...#s#..#.....#s.........o.......",18,43,23,16,12],
+[7,"#....o##...#.o.#...o...#.s.s................#..#.",40,18,24,43,13],
+[7,"o..#..s...#.#o....s..o....#......##........#..#..",31,20,45,14,14],
+[7,"....#..........##.o.#....#.s#....os.#o....#......",47,40,22,3,15],
+[7,"o.#o##........s.s............#..o#...#.....#....#",28,44,38,13,16]
+].map(([n, c, a, b, g, h, min]) => ({ n, c, s: [a, b], g: [g, h], min }));
+const RAND = [{ name: 'ふつう', n: 6, rock: 6, snow: 2, hole: 0, max: 7 }, { name: 'むずかしい', n: 7, rock: 8, snow: 2, hole: 2, max: 11 }, { name: '超むず', n: 7, rock: 8, snow: 2, hole: 3, max: 16 }];
+const TIPS = { 0: '2羽を同時に、自分の色の巣で止めよう。左右は逆に動くよ。', 1: '矢印の向きに進むのは赤。黄は左右だけ反対。', 3: '岩で片方だけ止めると、2羽の位置をずらせる。', 6: 'ここから盤面が広くなる。ゴールの1手前の形から逆に考えてみよう。', 10: '雪の上では必ず止まる。足場に使おう。', 20: '黒い穴に落ちる手は使えない。通り道に注意。' };
+const NAMES = { U: '上', D: '下', L: '左', R: '右' }, KEY = 'twin-penguin-v1';
+const $ = i => document.getElementById(i), still = matchMedia('(prefers-reduced-motion:reduce)');
+let stars = {}, cur = { i: 0 }, b, st, hist, hinted, busy = false, ticket = 0, seen = false;
+try { const d = JSON.parse(localStorage.getItem(KEY)) || {}; stars = d.stars || {}; cur.i = Math.min(d.i | 0, LEVELS.length - 1); seen = !!d.seen; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ stars, i: cur.i, seen: true })); } catch {} };
+
+const star = (x, on) => `<path class="${on ? 'on' : 'off'}" transform="translate(${x} 0)" d="M10 1l2.7 5.8 6.3.7-4.700 4.300 1.300 6.200L10 14.900 4.400 18l1.300-6.200L1 7.500l6.300-.7z"/>`;
+const starRow = k => `<svg viewBox="0 0 62 20" width="46" height="15" aria-label="星${k}つ">${[0, 1, 2].map(j => star(j * 21, j < k)).join('')}</svg>`;
+$('pad').innerHTML = [['L', 180], ['U', 270], ['D', 90], ['R', 0]].map(([d, a]) => `<button data-d="${d}" aria-label="${NAMES[d]}"><svg viewBox="0 0 24 24"><path transform="rotate(${a} 12 12)" d="M4 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('');
+
+const penguin = i => `<g id="p${i}"><ellipse cx="50" cy="88" rx="30" ry="7" fill="#0b2b33" opacity=".2"/>
+<path d="M32 84q-9 6 6 7h9zM68 84q9 6-6 7h-9z" fill="#f28c28"/>
+<path d="M24 48q-13 14-9 28 9-4 13-14zM76 48q13 14 9 28-9-4-13-14z" fill="#12303b"/>
+<path d="M50 10c-20 0-27 17-27 40 0 24 8 38 27 38s27-14 27-38c0-23-7-40-27-40z" fill="#1b4351"/>
+<path d="M50 28c-6-7-18-3-17 9 1 7 0 11-1 18-1 17 6 28 18 28s19-11 18-28c-1-7-2-11-1-18 1-12-11-16-17-9z" fill="#fff"/>
+<circle cx="41" cy="37" r="3.600" fill="#0b2b33"/><circle cx="59" cy="37" r="3.600" fill="#0b2b33"/><path d="M44 42h12l-6 8z" fill="#f28c28"/>
+${i ? `<path d="M27 25q3-20 23-20t23 20z" fill="#ffc21a"/><rect x="23" y="21" width="54" height="9" rx="4.500" fill="#e09a00"/><circle cx="50" cy="5" r="5.500" fill="#fff"/>`
+    : `<path d="M25 51q25 13 50 0l1 10q-26 12-52 0z" fill="#e5383b"/><path d="M61 60l12-2 3 22-11 1z" fill="#b8232c"/>`}</g>`;
+
+function draw() {
+  const n = b.n, at = i => `translate(${i % n * 100} ${(i / n | 0) * 100})`;
+  let s = `<rect x="-26" y="-14" width="${n * 100 + 52}" height="${n * 100 + 44}" rx="44" fill="var(--deep)"/><rect x="-26" y="-26" width="${n * 100 + 52}" height="${n * 100 + 44}" rx="44" fill="#fff"/>`;
+  [...b.c].forEach((c, i) => {
+    s += `<g transform="${at(i)}"><rect width="100.500" height="100.500" fill="var(--ice${(i % n + (i / n | 0)) % 2 ? 2 : ''})"/>`;
+    if (c === '.' && i % 5 === 2) s += '<path d="M22 40l18-18M30 50l12-12" stroke="#fff" stroke-width="5" stroke-linecap="round"/>';
+    if (c === '#') s += '<path d="M8 88q-4-30 14-52Q34 10 56 14q22 2 30 34 10 18 6 40z" fill="#4b7480"/><path d="M56 14q22 2 30 34 10 18 6 40H62q8-40-6-74z" fill="#365a66"/><path d="M22 36Q34 10 56 14q14 2 22 16-12 10-20 2-8 14-18 4-8 10-18 0z" fill="#fff"/>';
+    if (c === 's') s += '<path d="M10 72q-6-18 12-24 4-22 26-18 20-8 28 12 20 4 14 26-2 18-22 16H28q-16 0-18-12z" fill="#fff"/><path d="M12 74q36 14 78-4-3 15-22 14H28q-13 0-16-10z" fill="#8cc3cd"/>';
+    if (c === 'o') s += '<ellipse cx="50" cy="52" rx="42" ry="37" fill="#fff"/><ellipse cx="50" cy="55" rx="36" ry="31" fill="#04313b"/><path d="M26 62q12-8 24 0t24 0" fill="none" stroke="#2b8492" stroke-width="5" stroke-linecap="round"/>';
+    s += '</g>';
+  });
+  s += `<g transform="${at(b.g[0])}"><circle cx="50" cy="50" r="38" fill="#e5383b" fill-opacity=".25" stroke="#e5383b" stroke-width="10"/></g><g transform="${at(b.g[1])}"><rect x="13" y="13" width="74" height="74" rx="10" fill="#ffc21a" fill-opacity=".4" stroke="#d98f00" stroke-width="10"/></g>`;
+  $('board').setAttribute('viewBox', `-28 -28 ${n * 100 + 56} ${n * 100 + 60}`);
+  $('board').innerHTML = s + penguin(0) + penguin(1);
+  place(st);
+}
+const put = (i, x, y, k = 1) => $('p' + i).setAttribute('transform', `translate(${x * 100 + 50 - 50 * k} ${y * 100 + 50 - 50 * k}) scale(${k})`);
+const place = s => s.forEach((q, i) => put(i, q % b.n, q / b.n | 0));
+function info() {
+  $('name').textContent = cur.r === undefined ? `ステージ ${cur.i + 1}` : `おまかせ・${RAND[cur.r].name}`;
+  $('count').textContent = `${hist.length}手　最短 ${b.min}手`;
+  $('undo').disabled = $('reset').disabled = !hist.length;
+  document.querySelectorAll('.hint').forEach(e => e.classList.remove('hint'));
+}
+const tip = t => $('tip').textContent = t ?? (cur.r === undefined ? TIPS[cur.i] : '') ?? '';
+function load(c, keep) {
+  ticket++; busy = false; cur = c;
+  b = keep?.b || (c.r === undefined ? LEVELS[c.i] : generate({ ...RAND[c.r], tries: 150 }));
+  st = keep?.st || [...b.s]; hist = keep?.hist || []; hinted = !!keep?.hinted;
+  draw(); info(); tip(); save();
+}
+function restart() { ticket++; busy = false; st = [...b.s]; hist = []; hinted = false; place(st); info(); tip(); }
+function animate(r, done) {
+  const id = ticket, len = Math.max(r.path[0].length, r.path[1].length) - 1, ms = still.matches ? 0 : 75, t0 = performance.now();
+  const f = now => {
+    if (id !== ticket) return;
+    const t = ms ? Math.max(0, now - t0) / ms : 99;
+    r.path.forEach((p, i) => {
+      const k = Math.min(t, p.length - 1), a = p[Math.floor(k)], z = p[Math.ceil(k)], u = k % 1, n = b.n;
+      put(i, a % n + (z % n - a % n) * u, (a / n | 0) + ((z / n | 0) - (a / n | 0)) * u, r.fell === i && t > len ? Math.max(.05, 1 - (t - len) / 3) : 1);
+    });
+    t < len + (r.fell >= 0 ? 4 : 0) ? requestAnimationFrame(f) : done();
+  };
+  f(t0);
+}
+function move(d) {
+  if (busy || document.querySelector('dialog[open]') || won()) return;
+  const r = slide(b, st, d);
+  if (!r.moved && r.fell < 0) return tip('そっちには、どちらも動けない。');
+  busy = true;
+  animate(r, () => {
+    busy = false;
+    if (r.fell >= 0) { place(st); info(); return tip(`${r.fell ? '黄' : '赤'}が穴に落ちた。この手は取り消し。`); }
+    hist.push(st); st = r.st; place(st); info(); tip();
+    if (won()) win(); else if (st[0] === b.g[0] || st[1] === b.g[1]) tip('片方は巣に乗った。もう片方も同時に。');
+  });
+}
+const won = () => st[0] === b.g[0] && st[1] === b.g[1];
+function win() {
+  const m = hist.length, k = Math.min(m === b.min ? 3 : m <= Math.ceil(b.min * 1.5) ? 2 : 1, hinted ? 2 : 3);
+  if (cur.r === undefined) { stars[cur.i] = Math.max(stars[cur.i] | 0, k); save(); }
+  $('wt').textContent = m === b.min ? '最短でクリア！' : 'クリア！';
+  $('stars').innerHTML = starRow(k);
+  $('wm').textContent = m === b.min ? `${m}手。これ以上短い手順はありません。` : `${m}手でクリア。最短は${b.min}手です。`;
+  $('next').textContent = cur.r !== undefined ? '新しい問題' : cur.i + 1 < LEVELS.length ? 'つぎへ' : 'おまかせ問題へ';
+  $('dWin').showModal();
+}
+function list() {
+  let open = 3; // 未クリアは3問先まで選べる
+  $('grid').innerHTML = LEVELS.map((_, i) => {
+    const k = stars[i] | 0, ok = k || open-- > 0;
+    return `<button data-i="${i}" ${ok ? '' : 'disabled'} class="${cur.r === undefined && cur.i === i ? 'now' : ''}">${i + 1}${starRow(k)}</button>`;
+  }).join('');
+  $('dList').showModal();
+}
+$('pad').onclick = e => { const x = e.target.closest('button'); if (x) move(x.dataset.d); };
+$('how').onclick = () => $('dHow').showModal();
+$('list').onclick = list;
+$('undo').onclick = () => { if (busy || !hist.length) return; st = hist.pop(); place(st); info(); tip(); };
+$('reset').onclick = restart;
+$('hint').onclick = () => {
+  if (busy || won()) return;
+  const s = solve(b, st); info();
+  if (!s) return tip('この形からはゴールできない。1手もどしてみよう。');
+  hinted = true; tip(`次は「${NAMES[s[0]]}」。ここから最短であと${s.length}手。`);
+  $('pad').querySelector(`[data-d=${s[0]}]`).classList.add('hint');
+};
+$('again').onclick = () => { $('dWin').close(); restart(); };
+$('next').onclick = () => { $('dWin').close(); load(cur.r !== undefined ? { ...cur } : cur.i + 1 < LEVELS.length ? { i: cur.i + 1 } : { i: cur.i, r: 1 }); };
+$('dWin').addEventListener('cancel', e => { e.preventDefault(); $('again').click(); });
+document.querySelectorAll('[data-x]').forEach(x => x.onclick = () => x.closest('dialog').close());
+$('dList').addEventListener('click', e => {
+  const x = e.target.closest('button'); if (!x) return;
+  if (x.dataset.i) { $('dList').close(); load({ i: +x.dataset.i }); }
+  if (x.dataset.r) { $('dList').close(); load({ i: cur.i, r: +x.dataset.r }); }
+});
+addEventListener('keydown', e => {
+  const d = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' }[e.key];
+  if (document.querySelector('dialog[open]')) return;
+  if (d) { e.preventDefault(); move(d); } else if (e.key === 'z') $('undo').click(); else if (e.key === 'r') restart();
+});
+let from = null;
+$('board').addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; try { $('board').setPointerCapture(e.pointerId); } catch {} });
+$('board').addEventListener('pointermove', e => {
+  if (!from) return;
+  const x = e.clientX - from[0], y = e.clientY - from[1];
+  if (Math.max(Math.abs(x), Math.abs(y)) < 24) return;
+  from = null; move(Math.abs(x) > Math.abs(y) ? x > 0 ? 'R' : 'L' : y > 0 ? 'D' : 'U');
+});
+for (const t of ['pointerup', 'pointercancel']) $('board').addEventListener(t, () => from = null);
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ cur, b, st, hist, hinted }));
+const start = d => { d?.b ? load(d.cur, d) : load(cur); if (won()) win(); else if (!seen && !d?.b) $('dHow').showModal(); };
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}</script></body></html>
